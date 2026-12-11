@@ -153,7 +153,6 @@ class Application:
         )
 
         secondary = frame(self.body)
-        secondary.pack(fill="x", pady=(12, 0))
         if self.model:
             button(
                 secondary, "View latest evaluation",
@@ -167,16 +166,17 @@ class Application:
             button(secondary, text, self.redo_session, padding=5).pack(
                 side="left", padx=(0, 8)
             )
-        new_dataset = button(secondary, "New Dataset", self.new_dataset, padding=5)
-        new_dataset.pack(side="left")
-        set_enabled(new_dataset, completed)
+        if completed:
+            button(secondary, "New Dataset", self.new_dataset, padding=5).pack(side="left")
+        if secondary.winfo_children():
+            secondary.pack(fill="x", pady=(12, 0))
         if notice:
             label(self.body, notice, 10, AMBER, wrap=800).pack(anchor="w", pady=(15, 0))
         if self.dataset is None:
             button(self.body, "Reload dataset", self.home).pack(anchor="w", pady=(8, 0))
 
     def step_card(self, parent, column, title, description, action, command, enabled,
-                  primary=False):
+                    primary=False):
         parent.columnconfigure(column, weight=1, uniform="steps")
         card = panel(parent)
         card.grid(
