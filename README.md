@@ -29,7 +29,7 @@ a Random Forest.
    ```
 
    The bundle contains the landmark detector. The gesture classifier is created
-   locally after collection. [Google Hand Landmarker documentation](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/python)
+   locally when you train on the active dataset. [Google Hand Landmarker documentation](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/python)
 4. Launch from the activated environment.
 
    ```powershell
@@ -42,7 +42,28 @@ a Random Forest.
    If OpenCV reports a missing DLL, install the
    [Microsoft Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
 
-## Collect the dataset
+## Evaluate the supplied dataset
+
+The repository includes the completed assessment dataset. It contains **300 samples**
+across five recording sessions, with 100 samples each for BIM numbers 1, 2 and 5.
+
+1. Complete the Windows setup and launch BIM Studio. Home should show **300 / 300 samples**.
+2. Select **Train model**. The app evaluates the supplied dataset and saves a model for
+   live recognition.
+3. Select **Recognise gestures** on the results screen, or **Open recognition** on Home.
+   Hold one of the three supported signs in view of the webcam.
+
+## Collect a new dataset
+
+To collect your own samples, choose **New Dataset** on Home and confirm. This action
+appears once all five sessions are complete. BIM Studio verifies a copy of the samples,
+consent records and any redo metadata before resetting the active collection to Session 1.
+It also archives any existing model and evaluation. Each timestamped folder in `archives/`
+contains `dataset/` and, when available, `models/` and `results/`. Open the folder in File
+Explorer to review its contents.
+
+If a reset is interrupted, keep the archive in place, close programs using the active
+files and reload BIM Studio to finish the reset.
 
 Confirm BIM numbers **1, 2 and 5** with AQWise before taking any samples. The app asks
 you to acknowledge that confirmation at the start of a new dataset. Each time you
@@ -56,17 +77,15 @@ condition when you continue without choosing a new option.
    visible. MediaPipe tracks landmarks. The label comes from the sign you select.
 2. Capture manually or turn on automatic capture, which saves about one sample per
    second while tracking is valid. Keep the sign correct and make small, natural
-   adjustments between captures. Auto
-   pauses if tracking is lost, you switch signs, the target is reached, you undo or
-   you leave the screen. Turn it on again when ready.
+   adjustments between captures. Automatic capture pauses when tracking is lost,
+   you switch signs, the target is reached, you undo or you leave the screen.
+   Turn it on again when ready.
 3. Capture 20 samples per sign in each session. Use **Undo** to remove the last saved
    sample in the current session, even if a different sign is selected. Review the
    counts at 60 samples, then choose **Finish session** and confirm. **Return to
    collection** keeps the samples and lets you undo a capture.
-4. Work through baseline, lighting, distance, position and angle. The five sessions
-   yield 100 samples per sign and 300 total, above the rubric's minimum of 50 per
-   sign. Saved progress survives restart. For a resumed session, use the same
-   participant and continue the same recording condition.
+4. Work through baseline, lighting, distance, position and angle. Progress is saved
+   across restarts. When resuming, use the same participant and recording condition.
 
 Home offers **Redo session** for the latest finished session, including session 5,
 until the next session starts. Confirming redo deletes that session’s samples and
@@ -82,20 +101,7 @@ new session ID. If you had trained a model, train again after recollection.
 | `Esc` | Cancel a confirmation or return home from collection, consent, results or recognition |
 | `Q` | Exit the app |
 
-### Start a new dataset
-
-After all five sessions are finished, choose **New Dataset** on Home and confirm.
-The app verifies an archive of the samples, session records and any session redo
-metadata. It also preserves the trained model and evaluation if they exist.
-
-Open `archives/` in File Explorer. Each archive has a unique timestamped folder
-with a `dataset/` subfolder and, when available, `models/` and `results/` subfolders.
-The active collection returns to Session 1 with fresh consent and a new anonymous
-participant ID. Training uses the active dataset. If a reset is interrupted, keep
-the archive folder in place, close programs using the active files and reload BIM
-Studio to finish the reset.
-
-### BIM references
+## BIM references
 
 The Ministry of Health chart shows BIM number 1 with the index finger raised, number
 2 with the index and middle fingers raised in a V, and number 5 with all five digits
@@ -107,8 +113,8 @@ The app includes short pose cues and links to the publisher's visuals.
 - [Malaysian Federation of the Deaf, BIM number signs video](https://www.youtube.com/watch?v=55iOA1jKsFs)
 
 The supplied *Mentari* PDF link can redirect to the publication portal. Use the
-Ministry of Health chart or the MFD video if that happens. Gesture labels, shortcuts,
-pose cues and the session plan are in `config.py`. Confirm any changes before
+Ministry of Health chart or the MFD video if that happens. Gesture labels, pose cues,
+capture targets and the session plan are in `config.py`. Confirm any changes before
 starting a dataset.
 
 ## Dataset and privacy
@@ -119,10 +125,11 @@ starting a dataset.
 | `dataset/sessions.csv` | One row per consent grant, with its UTC timestamp, session number and ID, anonymous participant ID, suggested condition, optional actual condition and the closure time on the final grant. |
 
 Each resumed attempt receives its own consent record and keeps the original session
-ID. One anonymous participant ID links all five recordings. A decline starts no
+ID. A new dataset receives a fresh anonymous participant ID at its first consent
+grant, and that ID links all five recordings. A decline starts no
 camera and saves no consent record. Webcam frames stay in memory for the live
-preview and tracking. CSV writes happen immediately and the app stops if it encounters
-invalid data. Keep both CSVs together and close them in other programs during
+preview and tracking. The app writes captures immediately and blocks collection if the
+dataset fails validation. Keep both CSVs together and close them in other programs during
 collection. Recording conditions are metadata. After a redo, keep the app’s hidden
 `.session-redo.json` file with the CSVs so an interrupted redo can recover and earlier
 sessions stay protected. If a redo is interrupted, close any programs using the CSVs
@@ -130,9 +137,9 @@ and reload the dataset from Home. Back up the dataset before correcting an inval
 
 ## Train and recognise
 
-After closing all five sessions, choose **Train model**. Both training and recognition
-subtract the wrist coordinates from all 21 landmarks, then divide by the longest 3D
-distance from the wrist. This reduces sensitivity to position and hand size. The
+Training uses the active dataset after all five sessions are complete. Both training
+and recognition subtract the wrist coordinates from all 21 landmarks, then divide by
+the longest 3D distance from the wrist. This reduces sensitivity to position and hand size. The
 original coordinates remain in the CSV, and only the 63 normalised coordinates are
 used as model inputs.
 
@@ -149,9 +156,16 @@ fitted on all samples and saved as `models/gesture_forest.pkl` for live recognit
 Recognition is blocked if either source CSV has changed since training. Use model
 files produced locally by the app, since Python pickle requires trusted files.
 
-Choose **Recognise gestures** to see the predicted sign and highest class probability.
-The app displays **Uncertain** below the threshold in `config.py` (initially 0.80)
-and clears the prediction when tracking is lost.
+Live recognition shows the predicted sign and highest class probability. The app
+displays **Uncertain** below the threshold in `config.py` (0.80) and clears the
+prediction when tracking is lost.
+
+### Assessment results
+
+The recorded evaluation on the supplied dataset achieved **97.0% mean held-out
+accuracy** and **0.970 macro F1**. The position variation session scored **85.0%**,
+and each of the other four sessions scored **100%**. These results measure performance
+across recording sessions from one participant.
 
 ## Limits and possible next steps
 
@@ -171,10 +185,21 @@ and clears the prediction when tracking is lost.
 | `config.py` | Gestures, targets, camera and model settings |
 | `vision.py`, `collect.py` | Webcam and landmarks, capture and undo controls |
 | `dataset.py`, `utils.py` | CSV validation, persistence and shared preprocessing |
+| `dataset_archive.py` | Verified dataset archiving and recovery after an interrupted reset |
 | `train.py` | Grouped evaluation, model storage and prediction |
-| `dataset/`, `assets/`, `models/`, `results/` | Data and local detector, model and report files |
+| `dataset/` | Active CSVs containing the completed assessment dataset in a fresh checkout |
+| `assets/`, `models/`, `results/` | Local detector, trained model and evaluation report |
+| `archives/` | Timestamped copies of previously active datasets and their associated files |
 | `ASSESSMENT_OUTLINES.md` | Two-minute demo and one-page summary outlines |
 
-The starting CSVs contain headers only. For submission, complete the genuine
-dataset, record the demo and finish the one-page summary. Include the generated
-evaluation and model files if you submit the recognition bonus.
+### Files generated locally
+
+| Excluded from Git | How it is created |
+| --- | --- |
+| `.venv/` and `assets/hand_landmarker.task` | Create the virtual environment and download the detector during Windows setup. |
+| `models/gesture_forest.pkl` and `results/evaluation.json` | Select **Train model** on a completed dataset. |
+| `archives/` | Confirm **New Dataset**. |
+| `dataset/.session-redo.json` and `dataset/.new-dataset.json` | The app manages these recovery files during a session redo or dataset reset. |
+
+Git also ignores the app lock, Python bytecode, caches and temporary files. For the
+assessment demo and summary, follow `ASSESSMENT_OUTLINES.md`.
