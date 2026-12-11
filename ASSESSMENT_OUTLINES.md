@@ -5,7 +5,7 @@
 | Time | On screen and narration |
 | --- | --- |
 | 0:00–0:15 | Open BIM Studio. Introduce the three AQWise-confirmed static signs and the dataset goal. |
-| 0:15–0:35 | Show the session briefing and consent screen. Explain what is saved and how a participant can stop. |
+| 0:15–0:35 | Show the optional condition choices and required consent. Explain what is saved and how a participant can stop. |
 | 0:35–1:05 | On a genuine collection session, select a sign, show the mirrored tracking overlay and capture a sample. Demonstrate auto pause on hand loss or label change, then undo a genuine capture. |
 | 1:05–1:25 | Show the assembled CSV and five session counts. Point out the class label, session ID and raw landmark columns. |
 | 1:25–1:45 | If submitting the bonus, show the actual evaluation and explain the held-out session split. State the measured mean accuracy and point to one observed result. |

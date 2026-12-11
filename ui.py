@@ -60,6 +60,45 @@ def set_enabled(widget, enabled):
     )
 
 
+def confirm_action(
+    parent, title, message, cancel_text, confirm_text, destructive=False
+):
+    dialog = tk.Toplevel(parent, bg=PANEL)
+    dialog.title(title)
+    dialog.transient(parent)
+    dialog.resizable(False, False)
+    confirmed = False
+
+    def confirm():
+        nonlocal confirmed
+        confirmed = True
+        dialog.destroy()
+
+    content = frame(dialog, PANEL)
+    content.pack(padx=24, pady=20)
+    color = AMBER if destructive else INK
+    label(content, title, 16, color, bold=True).pack(anchor="w")
+    label(content, message, 11, MUTED, wrap=400).pack(anchor="w", pady=(8, 16))
+    actions = frame(content, PANEL)
+    actions.pack(fill="x")
+    action = button(actions, confirm_text, confirm, primary=not destructive)
+    if destructive:
+        action.configure(fg=AMBER, activeforeground=AMBER)
+    action.pack(side="right")
+    cancel = button(actions, cancel_text, dialog.destroy)
+    cancel.pack(side="right", padx=(0, 8))
+
+    dialog.bind("<Escape>", lambda _event: dialog.destroy())
+    dialog.update_idletasks()
+    x = parent.winfo_rootx() + (parent.winfo_width() - dialog.winfo_width()) // 2
+    y = parent.winfo_rooty() + (parent.winfo_height() - dialog.winfo_height()) // 2
+    dialog.geometry(f"{x:+d}{y:+d}")
+    dialog.grab_set()
+    cancel.focus_set()
+    parent.wait_window(dialog)
+    return confirmed
+
+
 def setup_theme(root):
     style = ttk.Style(root)
     style.theme_use("clam")

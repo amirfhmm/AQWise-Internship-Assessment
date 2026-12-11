@@ -26,6 +26,20 @@ SESSIONS = (
     ("Position variation", "Move your hand to different positions within the frame."),
     ("Angle variation", "Vary the viewing angle slightly and keep the sign correct."),
 )
+RECORDING_CONDITIONS = {
+    "Baseline": ("Ceiling light", "Natural daylight", "Desk lamp", "Mixed lighting"),
+    "Lighting variation": (
+        "Brighter lighting", "Dimmer lighting", "Different light direction",
+    ),
+    "Distance variation": ("Slightly closer", "Slightly further", "Mixed distances"),
+    "Position variation": (
+        "Horizontal variation", "Vertical variation", "Mixed positions",
+    ),
+    "Angle variation": (
+        "Slight sideways tilt", "Slight forward/backward tilt", "Mixed angles",
+    ),
+}
+UNSPECIFIED_CONDITION = "Other / Not specified"
 SAMPLES_PER_GESTURE = 20
 SAMPLES_PER_SESSION = SAMPLES_PER_GESTURE * len(GESTURES)
 TOTAL_SAMPLES = SAMPLES_PER_SESSION * len(SESSIONS)

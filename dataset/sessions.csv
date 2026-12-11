@@ -1,2 +1,1 @@
 session_id,session_number,participant_id,suggested_condition,actual_condition,consent_id,consent_status,consent_timestamp,closed_at
-7cf857ebc4924fcb87cddfbddd7f54e6,1,fbced98bddfb46a2bac5de0f69f20d96,Baseline,ceiling light on,488b8d57bf78428aab159357a7514771,granted,2026-12-11T00:01:15.585+00:00,

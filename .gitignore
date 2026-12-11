@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 *.tmp
 .app.lock
+/dataset/.session-redo.json
 .qa/
 .tools/
 .uv-cache/

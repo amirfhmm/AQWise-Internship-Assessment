@@ -1,6 +1,7 @@
 import csv
 import hashlib
 import io
+import json
 from collections import Counter
 from datetime import datetime
 from uuid import UUID, uuid4
@@ -56,15 +57,19 @@ def read_csv(path, content, columns):
         raise DatasetError(f"{path.name} is not a readable UTF-8 CSV.") from error
 
 
-def write_csv(path, previous, columns, rows):
-    if read_bytes(path) != previous:
-        raise DatasetError(f"{path.name} changed on disk. Return to Home to reload.")
-
+def encode_csv(columns, rows):
     stream = io.StringIO(newline="")
     writer = csv.DictWriter(stream, fieldnames=columns, lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)
-    content = stream.getvalue().encode("utf-8")
+    return stream.getvalue().encode("utf-8")
+
+
+def write_csv(path, previous, columns, rows):
+    if read_bytes(path) != previous:
+        raise DatasetError(f"{path.name} changed on disk. Return to Home to reload.")
+
+    content = encode_csv(columns, rows)
     atomic_write(path, content)
     return content
 
@@ -179,6 +184,14 @@ class Dataset:
     def __init__(self, directory=DATASET_DIR):
         self.sample_path = directory / "gestures.csv"
         self.session_path = directory / "sessions.csv"
+        self.redo_path = directory / ".session-redo.json"
+        self._recover_redo()
+        self._load()
+
+    def _load(self):
+        self.redo_bytes = read_bytes(self.redo_path)
+        redo_state = json.loads(self.redo_bytes) if self.redo_bytes else {}
+        self.redone_number = redo_state.get("session_number", 0)
         self.sample_bytes = read_bytes(self.sample_path)
         self.session_bytes = read_bytes(self.session_path)
         self.samples = read_csv(self.sample_path, self.sample_bytes, SAMPLE_COLUMNS)
@@ -199,6 +212,12 @@ class Dataset:
         return self.finished_sessions == len(SESSIONS)
 
     @property
+    def redoable_session(self):
+        if self.next_number in self.latest or self.next_number == self.redone_number:
+            return None
+        return self.latest.get(self.finished_sessions)
+
+    @property
     def fingerprint(self):
         digest = hashlib.sha256(self.sample_bytes)
         digest.update(b"\0")
@@ -209,6 +228,7 @@ class Dataset:
         snapshots = (
             (self.sample_path, self.sample_bytes),
             (self.session_path, self.session_bytes),
+            (self.redo_path, self.redo_bytes),
         )
         for path, content in snapshots:
             if read_bytes(path) != content:
@@ -227,6 +247,9 @@ class Dataset:
         self.verify_unchanged()
         number = self.next_number
         previous = self.latest.get(number)
+        condition = condition.strip()
+        if not condition and previous:
+            condition = previous["actual_condition"]
         participant = (
             self.sessions[0]["participant_id"] if self.sessions else uuid4().hex
         )
@@ -235,7 +258,7 @@ class Dataset:
             "session_number": str(number),
             "participant_id": participant,
             "suggested_condition": SESSIONS[number - 1][0],
-            "actual_condition": condition.strip(),
+            "actual_condition": condition,
             "consent_id": uuid4().hex,
             "consent_status": "granted",
             "consent_timestamp": utc_timestamp(),
@@ -281,6 +304,82 @@ class Dataset:
 
         closed = {**grant, "closed_at": utc_timestamp()}
         self._save_sessions([*self.sessions[:-1], closed])
+
+    # Redo recovery
+    def redo_latest_session(self, session_id):
+        self.verify_unchanged()
+        latest = self.redoable_session
+        if not latest or latest["session_id"] != session_id:
+            raise DatasetError("Only the latest finished session can be redone.")
+
+        samples = [row for row in self.samples if row["session_id"] != session_id]
+        sessions = [row for row in self.sessions if row["session_id"] != session_id]
+        changes = {}
+        for path, original, columns, rows in (
+            (self.sample_path, self.sample_bytes, SAMPLE_COLUMNS, samples),
+            (self.session_path, self.session_bytes, SESSION_COLUMNS, sessions),
+        ):
+            changes[path.name] = {
+                "before": hashlib.sha256(original).hexdigest(),
+                "after": encode_csv(columns, rows).decode("utf-8"),
+            }
+
+        # A pending redo can finish even if the app exits between CSV replacements.
+        pending = {"session_number": self.finished_sessions, "changes": changes}
+        atomic_write(self.redo_path, json.dumps(pending).encode("utf-8"))
+        self._recover_redo()
+        self._load()
+
+    def _recover_redo(self):
+        try:
+            content = self.redo_path.read_bytes()
+        except FileNotFoundError:
+            return
+
+        replacements = {}
+        contents = {}
+        try:
+            state = json.loads(content)
+            number = state["session_number"]
+            if type(number) is not int or not 1 <= number <= len(SESSIONS):
+                raise ValueError("Invalid session number in redo record.")
+            if "changes" not in state:
+                return
+            changes = state["changes"]
+            for path in (self.sample_path, self.session_path):
+                change = changes[path.name]
+                original = read_bytes(path)
+                new_content = change["after"].encode("utf-8")
+                contents[path] = new_content
+                if original == new_content:
+                    continue
+                if hashlib.sha256(original).hexdigest() != change["before"]:
+                    raise DatasetError(f"{path.name} changed during redo recovery.")
+                replacements[path] = new_content
+            samples = read_csv(
+                self.sample_path, contents[self.sample_path], SAMPLE_COLUMNS
+            )
+            sessions = read_csv(
+                self.session_path, contents[self.session_path], SESSION_COLUMNS
+            )
+            latest, grants = validate_sessions(sessions)
+            validate_samples(samples, grants, latest)
+        except (ValueError, AttributeError, KeyError, TypeError) as error:
+            raise DatasetError(
+                f"Could not recover the pending session redo. {error}"
+            ) from error
+
+        try:
+            for path, new_content in replacements.items():
+                atomic_write(path, new_content)
+            # Keep the redo boundary to protect earlier sessions.
+            committed = {"session_number": number}
+            atomic_write(self.redo_path, json.dumps(committed).encode("utf-8"))
+        except OSError as error:
+            raise DatasetError(
+                "Session redo is pending. Close programs using the CSVs and reload. "
+                f"{error}"
+            ) from error
 
     def _check_open(self, grant):
         self.verify_unchanged()

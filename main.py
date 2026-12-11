@@ -14,17 +14,19 @@ from config import (
     GESTURES,
     LABELS,
     MODEL_PATH,
+    RECORDING_CONDITIONS,
     ROOT,
     SAMPLES_PER_GESTURE,
     SAMPLES_PER_SESSION,
     SESSIONS,
     TOTAL_SAMPLES,
+    UNSPECIFIED_CONDITION,
 )
 from dataset import Dataset, DatasetError
 from ui import (
     AMBER, BACKGROUND, BLUE, GREEN, MINT, MUTED, NAVY, PALE, PANEL, SOFT_BLUE,
-    Preview, button, frame, label, panel, progress_bar, set_enabled, setup_theme,
-    show_results,
+    Preview, button, confirm_action, frame, label, panel, progress_bar,
+    set_enabled, setup_theme, show_results,
 )
 from utils import workspace_lock
 from vision import CameraStream
@@ -155,6 +157,13 @@ class Application:
                 self.body, "View latest evaluation",
                 lambda: self.evaluation(self.model["report"]),
             ).pack(anchor="w", pady=(12, 0))
+        redoable = self.dataset.redoable_session if self.dataset else None
+        if redoable:
+            number = redoable["session_number"]
+            text = f"Redo session {number}"
+            button(self.body, text, self.redo_session, padding=5).pack(
+                anchor="w", pady=(12, 0)
+            )
         if notice:
             label(self.body, notice, 10, AMBER, wrap=800).pack(anchor="w", pady=(15, 0))
         if self.dataset is None:
@@ -205,12 +214,10 @@ class Application:
         for statement in statements:
             label(inside, statement, 11, MUTED, wrap=790).pack(anchor="w", pady=(4, 0))
 
-        notes_title = "Actual recording conditions (optional, no names)"
-        label(inside, notes_title, 10, bold=True).pack(anchor="w", pady=(12, 4))
-        notes = tk.Entry(inside, font=("Segoe UI", 11), relief="solid", bd=1, width=55)
-        if resumed and resumed["actual_condition"]:
-            notes.insert(0, resumed["actual_condition"])
-        notes.pack(anchor="w", ipady=4)
+        previous_condition = resumed["actual_condition"] if resumed else ""
+        selected_condition = self.condition_options(
+            inside, condition, previous_condition
+        )
 
         agreed = tk.BooleanVar(value=False)
         confirmed = tk.BooleanVar(value=bool(self.dataset.sessions))
@@ -239,13 +246,33 @@ class Application:
         actions = frame(self.body)
         actions.pack(fill="x", pady=12)
         start = button(actions, action, lambda: self.begin_collection(
-            agreed.get(), confirmed.get(), notes.get()
+            agreed.get(), confirmed.get(), selected_condition.get()
         ), primary=True)
         start.pack(side="left")
         button(actions, "Decline and return", self.home).pack(side="left", padx=10)
         self.consent_feedback = label(actions, "", 10, AMBER, wrap=430)
         self.consent_feedback.pack(side="left")
         update_button()
+
+    def condition_options(self, parent, session, previous_condition):
+        title = "Actual recording conditions (optional)"
+        label(parent, title, 10, bold=True).pack(anchor="w", pady=(12, 4))
+        if previous_condition:
+            label(parent, f"Previously recorded: {previous_condition}", 10, MUTED,
+                  wrap=750).pack(anchor="w", pady=(0, 3))
+
+        selection = tk.StringVar(value="")
+        choices = frame(parent, PANEL)
+        choices.pack(anchor="w")
+        options = (*RECORDING_CONDITIONS[session], UNSPECIFIED_CONDITION)
+        for index, option in enumerate(options):
+            tk.Radiobutton(
+                choices, text=option, value=option, variable=selection,
+                font=("Segoe UI", 10), fg=NAVY, bg=PANEL, activebackground=PANEL,
+                selectcolor=PANEL, bd=0, padx=0, pady=2,
+            ).grid(row=index // 3, column=index % 3, sticky="w", padx=(0, 18))
+
+        return selection
 
     def checkbox(self, parent, text, variable, command):
         tk.Checkbutton(
@@ -254,19 +281,23 @@ class Application:
             fg=NAVY, selectcolor=PANEL, bd=0, padx=0, pady=2,
         ).pack(anchor="w", pady=(6, 0))
 
-    def begin_collection(self, agreed, confirmed, notes):
+    def begin_collection(self, agreed, confirmed, condition):
         if not agreed or not confirmed:
             return
         try:
-            grant = self.dataset.grant_consent(agreed, notes)
+            grant = self.dataset.grant_consent(agreed, condition)
         except (OSError, DatasetError) as error:
             self.consent_feedback.configure(text=f"Consent could not be saved. {error}")
             return
 
         self.collection = Collection(self.dataset, grant)
         number = int(grant["session_number"])
-        condition, instruction = SESSIONS[number - 1]
-        title = f"Session {number} of {len(SESSIONS)} · {condition}"
+        session_name = SESSIONS[number - 1][0]
+        title = f"Session {number} of {len(SESSIONS)} · {session_name}"
+        instruction = (
+            "Keep the sign correct and make small, natural adjustments "
+            "between captures."
+        )
         self.new_page("collect", title, instruction)
         self.video_layout()
         self.collection_controls()
@@ -400,8 +431,20 @@ class Application:
 
     def finish_session(self):
         self.collection.stop_auto()
+        grant = self.collection.grant
+        title = f"Finish session {grant['session_number']}"
+        counts = self.collection.counts
+        breakdown = "\n".join(f"{GESTURES[code][1]}: {counts[code]}" for code in LABELS)
+        total = sum(counts.values())
+        session_name = grant["suggested_condition"]
+        message = f"{session_name}\n\n{breakdown}\nTotal samples: {total}"
+        if not confirm_action(
+            self.root, title, message, "Return to collection", "Finish session"
+        ):
+            return
+
         try:
-            self.dataset.finish_session(self.collection.grant)
+            self.dataset.finish_session(grant)
         except (OSError, DatasetError) as error:
             self.collection.message = f"Session could not be closed. {error}"
             return
@@ -410,6 +453,34 @@ class Application:
             self.home("Dataset complete. You can now train the model.")
         else:
             self.home(f"Session {self.dataset.finished_sessions} finished and saved.")
+
+    def redo_session(self):
+        session = self.dataset.redoable_session
+        if session is None:
+            return
+
+        number = session["session_number"]
+        session_id = session["session_id"]
+        count = sum(self.dataset.counts(session_id).values())
+        title = f"Redo session {number}"
+        message = (
+            f"{session['suggested_condition']}\n\n"
+            f"All {count} samples from this session will be deleted. "
+            "You will need to collect them again."
+        )
+        if not confirm_action(
+            self.root, title, message, "Cancel", f"Delete {count} samples",
+            destructive=True,
+        ):
+            return
+
+        try:
+            self.dataset.redo_latest_session(session_id)
+        except (OSError, DatasetError) as error:
+            self.home(f"Session redo was interrupted. {error}")
+            return
+
+        self.home(f"Session {number} cleared. Start it again to recollect its samples.")
 
     def recognise(self):
         from train import load_model, predict
@@ -552,8 +623,6 @@ class Application:
         if key == "escape" and self.screen not in ("home", "training"):
             self.home()
             return "break"
-        if isinstance(event.widget, tk.Entry):
-            return None
         if key == "q":
             self.exit()
             return "break"

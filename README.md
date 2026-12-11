@@ -47,21 +47,30 @@ a Random Forest.
 Confirm BIM numbers **1, 2 and 5** with AQWise before taking any samples. The app asks
 you to acknowledge that confirmation at the start of a new dataset. Each time you
 start or resume a session, read the session suggestion and obtain the participant’s
-explicit consent before opening the camera.
+explicit consent before opening the camera. You can optionally select a recording
+condition for that session. The choices start blank. On resume, leaving them blank
+carries forward the previously recorded condition.
 
 1. Choose **Collect dataset**, select the sign being performed and keep the whole hand
    visible. MediaPipe tracks landmarks. The label comes from the sign you select.
 2. Capture manually or turn on automatic capture, which saves about one sample per
-   second while tracking is valid. Introduce small changes between captures. Auto
+   second while tracking is valid. Keep the sign correct and make small, natural
+   adjustments between captures. Auto
    pauses if tracking is lost, you switch signs, the target is reached, you undo or
    you leave the screen. Turn it on again when ready.
 3. Capture 20 samples per sign in each session. Use **Undo** to remove the last saved
    sample in the current session, even if a different sign is selected. Review the
-   counts at 60 samples and choose **Finish session** to close it.
+   counts at 60 samples, then choose **Finish session** and confirm. **Return to
+   collection** keeps the samples and lets you undo a capture.
 4. Work through baseline, lighting, distance, position and angle. The five sessions
    yield 100 samples per sign and 300 total, above the rubric's minimum of 50 per
    sign. Saved progress survives restart. For a resumed session, use the same
    participant and continue the same recording condition.
+
+Home offers **Redo session** for the latest finished session, including session 5,
+until the next session starts. Confirming redo deletes that session’s samples and
+consent records. Start the session again to grant fresh consent and collect under a
+new session ID. If you had trained a model, train again after recollection.
 
 | Shortcut | Action |
 | --- | --- |
@@ -69,8 +78,8 @@ explicit consent before opening the camera.
 | `Space` | Capture a sample |
 | `A` | Toggle automatic capture |
 | `U` | Undo the last capture in the active session |
-| `Esc` | Return home from collection, consent, results or recognition |
-| `Q` | Exit when focus is outside the notes field |
+| `Esc` | Cancel a confirmation or return home from collection, consent, results or recognition |
+| `Q` | Exit the app |
 
 ### BIM references
 
@@ -100,7 +109,10 @@ ID. One anonymous participant ID links all five recordings. A decline starts no
 camera and saves no consent record. Webcam frames stay in memory for the live
 preview and tracking. CSV writes happen immediately and the app stops if it encounters
 invalid data. Keep both CSVs together and close them in other programs during
-collection. Back up both files before correcting an invalid CSV.
+collection. Recording conditions are metadata. After a redo, keep the app’s hidden
+`.session-redo.json` file with the CSVs so an interrupted redo can recover and earlier
+sessions stay protected. If a redo is interrupted, close any programs using the CSVs
+and reload the dataset from Home. Back up the dataset before correcting an invalid CSV.
 
 ## Train and recognise
 

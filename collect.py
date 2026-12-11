@@ -46,7 +46,7 @@ class Collection:
         elif self.can_capture(coordinates):
             self.auto_since = now
             self.next_capture = now + CAPTURE_INTERVAL
-            self.message = "Make small, natural variations between captures."
+            self.message = "Automatic capture is on."
 
     def stop_auto(self, message=None):
         if self.auto_since is not None and message:
