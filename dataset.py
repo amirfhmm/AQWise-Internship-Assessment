@@ -12,7 +12,9 @@ from config import (
     LABELS,
     SAMPLES_PER_GESTURE,
     SESSIONS,
+    SESSION_REDO_FILE,
 )
+from dataset_archive import RESET_RECORD, archive_dataset, recover_new_dataset
 from utils import atomic_write, preprocess_landmarks, utc_timestamp
 
 
@@ -182,9 +184,15 @@ def validate_samples(rows, grants, latest_by_number):
 # Dataset state and persistence
 class Dataset:
     def __init__(self, directory=DATASET_DIR):
+        self.directory = directory
         self.sample_path = directory / "gestures.csv"
         self.session_path = directory / "sessions.csv"
-        self.redo_path = directory / ".session-redo.json"
+        self.redo_path = directory / SESSION_REDO_FILE
+        self.empty_csvs = {
+            self.sample_path.name: encode_csv(SAMPLE_COLUMNS, []),
+            self.session_path.name: encode_csv(SESSION_COLUMNS, []),
+        }
+        recover_new_dataset(directory, self.empty_csvs)
         self._recover_redo()
         self._load()
 
@@ -225,6 +233,9 @@ class Dataset:
         return digest.hexdigest()
 
     def verify_unchanged(self):
+        if (self.directory / RESET_RECORD).exists():
+            raise DatasetError("A dataset reset is pending. Return Home to recover it.")
+
         snapshots = (
             (self.sample_path, self.sample_bytes),
             (self.session_path, self.session_bytes),
@@ -304,6 +315,16 @@ class Dataset:
 
         closed = {**grant, "closed_at": utc_timestamp()}
         self._save_sessions([*self.sessions[:-1], closed])
+
+    def start_new_dataset(self):
+        if not self.complete:
+            raise DatasetError("Finish all five sessions before creating a dataset.")
+        self.verify_unchanged()
+        archive = archive_dataset(
+            self.directory, self.empty_csvs, self.verify_unchanged
+        )
+        self._load()
+        return archive
 
     # Redo recovery
     def redo_latest_session(self, session_id):

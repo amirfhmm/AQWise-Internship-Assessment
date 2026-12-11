@@ -4,6 +4,8 @@ __pycache__/
 *.tmp
 .app.lock
 /dataset/.session-redo.json
+/dataset/.new-dataset.json
+/archives/
 .qa/
 .tools/
 .uv-cache/

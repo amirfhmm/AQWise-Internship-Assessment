@@ -2,6 +2,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DATASET_DIR = ROOT / "dataset"
+SESSION_REDO_FILE = ".session-redo.json"
 MODEL_PATH = ROOT / "models" / "gesture_forest.pkl"
 RESULT_PATH = ROOT / "results" / "evaluation.json"
 DETECTOR_PATH = ROOT / "assets" / "hand_landmarker.task"

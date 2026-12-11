@@ -152,18 +152,24 @@ class Application:
             self.model is not None,
         )
 
+        secondary = frame(self.body)
+        secondary.pack(fill="x", pady=(12, 0))
         if self.model:
             button(
-                self.body, "View latest evaluation",
+                secondary, "View latest evaluation",
                 lambda: self.evaluation(self.model["report"]),
-            ).pack(anchor="w", pady=(12, 0))
+                padding=5,
+            ).pack(side="left", padx=(0, 8))
         redoable = self.dataset.redoable_session if self.dataset else None
         if redoable:
             number = redoable["session_number"]
             text = f"Redo session {number}"
-            button(self.body, text, self.redo_session, padding=5).pack(
-                anchor="w", pady=(12, 0)
+            button(secondary, text, self.redo_session, padding=5).pack(
+                side="left", padx=(0, 8)
             )
+        new_dataset = button(secondary, "New Dataset", self.new_dataset, padding=5)
+        new_dataset.pack(side="left")
+        set_enabled(new_dataset, completed)
         if notice:
             label(self.body, notice, 10, AMBER, wrap=800).pack(anchor="w", pady=(15, 0))
         if self.dataset is None:
@@ -183,6 +189,27 @@ class Application:
         action_button = button(card, action, command, primary=primary and enabled)
         action_button.pack(side="bottom", anchor="w", padx=16, pady=(0, 15))
         set_enabled(action_button, enabled)
+
+    def new_dataset(self):
+        if self.dataset is None or not self.dataset.complete:
+            return
+
+        message = (
+            "The current dataset and its session records will be archived along "
+            "with any trained model and evaluation results. All collected data "
+            "will be preserved. The new collection will begin at Session 1."
+        )
+        if not confirm_action(
+            self.root, "New Dataset", message, "Cancel", "Create New Dataset"
+        ):
+            return
+
+        try:
+            archive = self.dataset.start_new_dataset()
+        except (DatasetError, OSError) as error:
+            self.home(f"New dataset setup was interrupted. {error}")
+            return
+        self.home(f"Previous dataset saved in archives/{archive.name}.")
 
     # Session briefing and consent
     def consent(self):

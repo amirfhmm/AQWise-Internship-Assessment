@@ -81,6 +81,19 @@ new session ID. If you had trained a model, train again after recollection.
 | `Esc` | Cancel a confirmation or return home from collection, consent, results or recognition |
 | `Q` | Exit the app |
 
+### Start a new dataset
+
+After all five sessions are finished, choose **New Dataset** on Home and confirm.
+The app verifies an archive of the samples, session records and any session redo
+metadata. It also preserves the trained model and evaluation if they exist.
+
+Open `archives/` in File Explorer. Each archive has a unique timestamped folder
+with a `dataset/` subfolder and, when available, `models/` and `results/` subfolders.
+The active collection returns to Session 1 with fresh consent and a new anonymous
+participant ID. Training uses the active dataset. If a reset is interrupted, keep
+the archive folder in place, close programs using the active files and reload BIM
+Studio to finish the reset.
+
 ### BIM references
 
 The Ministry of Health chart shows BIM number 1 with the index finger raised, number
