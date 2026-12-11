@@ -32,6 +32,9 @@ from utils import workspace_lock
 from vision import CameraStream
 
 
+NO_CONDITION_SELECTED = "__no_condition_selected__"
+
+
 # Application and navigation
 class Application:
     def __init__(self, root):
@@ -286,12 +289,15 @@ class Application:
         label(parent, title, 10, bold=True).pack(anchor="w", pady=(12, 4))
         if previous_condition:
             label(parent, f"Previously recorded: {previous_condition}", 10, MUTED,
-                  wrap=750).pack(anchor="w", pady=(0, 3))
+                    wrap=750).pack(anchor="w", pady=(0, 3))
 
-        selection = tk.StringVar(value="")
+        options = (*RECORDING_CONDITIONS[session], UNSPECIFIED_CONDITION)
+        initial = NO_CONDITION_SELECTED
+        if previous_condition in options:
+            initial = previous_condition
+        selection = tk.StringVar(master=parent, value=initial)
         choices = frame(parent, PANEL)
         choices.pack(anchor="w")
-        options = (*RECORDING_CONDITIONS[session], UNSPECIFIED_CONDITION)
         for index, option in enumerate(options):
             tk.Radiobutton(
                 choices, text=option, value=option, variable=selection,
@@ -311,6 +317,8 @@ class Application:
     def begin_collection(self, agreed, confirmed, condition):
         if not agreed or not confirmed:
             return
+        if condition == NO_CONDITION_SELECTED:
+            condition = ""
         try:
             grant = self.dataset.grant_consent(agreed, condition)
         except (OSError, DatasetError) as error:

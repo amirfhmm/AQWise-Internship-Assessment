@@ -48,8 +48,9 @@ Confirm BIM numbers **1, 2 and 5** with AQWise before taking any samples. The ap
 you to acknowledge that confirmation at the start of a new dataset. Each time you
 start or resume a session, read the session suggestion and obtain the participant’s
 explicit consent before opening the camera. You can optionally select a recording
-condition for that session. The choices start blank. On resume, leaving them blank
-carries forward the previously recorded condition.
+condition for that session. New sessions start with none selected. On resume, the
+app selects the previously recorded option if available and keeps any older free-text
+condition when you continue without choosing a new option.
 
 1. Choose **Collect dataset**, select the sign being performed and keep the whole hand
    visible. MediaPipe tracks landmarks. The label comes from the sign you select.
