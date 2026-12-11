@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.tmp
+.app.lock
+.qa/
+.tools/
+.uv-cache/
+.pip-cache/
+/assets/*.task
+/models/*.pkl
+/results/*.json
